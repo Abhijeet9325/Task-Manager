@@ -1,4 +1,5 @@
 import React, { useEffect, useState } from "react";
+import toast, { Toaster } from "react-hot-toast";
 
 const API_URL = "http://localhost:5000/api/manage-tasks/task";
 
@@ -12,8 +13,8 @@ function App() {
   const [filter, setFilter] = useState("All");
 
   // 📥 Fetch Tasks
-  const fetchTasks = async () => {
-    setLoading(true);
+  const fetchTasks = async (silent = false) => {
+    if (!silent) setLoading(true);
     setError(null);
     try {
       const res = await fetch(API_URL);
@@ -22,8 +23,9 @@ function App() {
       setTasks(data);
     } catch (err) {
       setError(err.message);
+      toast.error("Failed to load tasks");
     } finally {
-      setLoading(false);
+      if (!silent) setLoading(false);
     }
   };
 
@@ -36,6 +38,8 @@ function App() {
     e.preventDefault();
     if (!title.trim()) return;
 
+    const action = editId ? "Updating" : "Creating";
+    const toastId = toast.loading(`${action} task...`);
     setLoading(true);
     try {
       const taskData = { title, description };
@@ -59,9 +63,11 @@ function App() {
       setTitle("");
       setDescription("");
       setEditId(null);
-      fetchTasks();
+      await fetchTasks(true);
+      toast.success(editId ? "Task updated successfully!" : "Task created successfully!", { id: toastId });
     } catch (err) {
       setError(err.message);
+      toast.error(err.message, { id: toastId });
     } finally {
       setLoading(false);
     }
@@ -73,26 +79,29 @@ function App() {
     setDescription(task.description || "");
     setEditId(task._id);
     window.scrollTo({ top: 0, behavior: "smooth" });
+    toast("Editing task mode", { icon: '✏️' });
   };
 
   // 🗑️ Delete
   const handleDelete = async (id) => {
     if (!window.confirm("Are you sure you want to delete this task?")) return;
-    setLoading(true);
+    
+    const toastId = toast.loading("Deleting task...");
     try {
       const res = await fetch(`${API_URL}/${id}`, { method: "DELETE" });
       if (!res.ok) throw new Error("Failed to delete task");
-      fetchTasks();
+      await fetchTasks(true);
+      toast.success("Task deleted!", { id: toastId });
     } catch (err) {
       setError(err.message);
-      setLoading(false);
+      toast.error(err.message, { id: toastId });
     }
   };
 
   // ✅ Toggle Status
   const toggleStatus = async (task) => {
     const newStatus = task.status === "Completed" ? "Pending" : "Completed";
-    setLoading(true);
+    const toastId = toast.loading(`Marking as ${newStatus.toLowerCase()}...`);
     try {
       const res = await fetch(`${API_URL}/${task._id}`, {
         method: "PUT",
@@ -100,10 +109,11 @@ function App() {
         body: JSON.stringify({ status: newStatus }),
       });
       if (!res.ok) throw new Error("Failed to update status");
-      fetchTasks();
+      await fetchTasks(true);
+      toast.success(`Task ${newStatus.toLowerCase()}!`, { id: toastId });
     } catch (err) {
       setError(err.message);
-      setLoading(false);
+      toast.error(err.message, { id: toastId });
     }
   };
 
@@ -114,6 +124,16 @@ function App() {
 
   return (
     <div className="min-h-screen bg-[#0f172a] text-slate-200 selection:bg-indigo-500/30 font-sans">
+      <Toaster 
+        position="top-right"
+        toastOptions={{
+          style: {
+            background: '#1e293b',
+            color: '#fff',
+            border: '1px solid rgba(71, 85, 105, 0.5)',
+          },
+        }}
+      />
       {/* Background Decoration */}
       <div className="fixed inset-0 overflow-hidden pointer-events-none">
         <div className="absolute top-[-10%] left-[-10%] w-[40%] h-[40%] bg-indigo-500/10 rounded-full blur-[120px]"></div>
